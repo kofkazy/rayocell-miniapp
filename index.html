@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Horario</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg: var(--tg-theme-bg-color, #0f1420);
+    --sec: var(--tg-theme-secondary-bg-color, #1b2332);
+    --tx: var(--tg-theme-text-color, #eaf0fb);
+    --hint: var(--tg-theme-hint-color, #8b98b0);
+    --btn: var(--tg-theme-button-color, #3a86ff);
+    --btntx: var(--tg-theme-button-text-color, #fff);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,Segoe UI,Roboto,system-ui,sans-serif;padding:14px 14px 90px}
+  h1{font-size:19px;margin:4px 0 2px}
+  .sub{color:var(--hint);font-size:13px;margin-bottom:14px}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+  .tab{flex:1;padding:10px 4px;text-align:center;border-radius:12px;background:var(--sec);color:var(--hint);font-weight:600;font-size:13px}
+  .tab.on{background:var(--btn);color:var(--btntx)}
+  .card{background:var(--sec);border-radius:16px;padding:16px;margin-bottom:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
+  label.l{color:var(--hint);font-size:14px}
+  input[type=time],input[type=date],select{
+    background:var(--bg);color:var(--tx);border:1px solid rgba(255,255,255,.15);border-radius:10px;
+    padding:10px 12px;font:inherit;min-width:140px}
+  select{min-width:100%}
+  .days{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .day{flex:1;min-width:38px;padding:12px 0;text-align:center;border-radius:10px;background:var(--bg);border:1px solid rgba(255,255,255,.12);font-weight:700}
+  .day.on{background:var(--btn);color:var(--btntx);border-color:var(--btn)}
+  .step{display:flex;align-items:center;gap:12px}
+  .step button{width:40px;height:40px;border:0;border-radius:10px;background:var(--btn);color:var(--btntx);font-size:22px;font-weight:700}
+  .step span{min-width:70px;text-align:center;font-weight:700;font-size:17px}
+  .opts{display:flex;gap:8px;flex-wrap:wrap}
+  .opt{flex:1;min-width:46%;padding:14px;border-radius:12px;background:var(--bg);border:2px solid transparent;text-align:center;font-weight:600}
+  .opt.on{border-color:var(--btn);color:var(--btn)}
+  .hide{display:none!important}
+  .hint{color:var(--hint);font-size:12.5px;margin-top:8px}
+  .big{font-size:20px;font-weight:700;letter-spacing:.3px}
+</style>
+</head>
+<body>
+<h1 id="title">Horario</h1>
+<div class="sub" id="who"></div>
+
+<div class="tabs">
+  <div class="tab on" data-t="horario">🕒 Horario</div>
+  <div class="tab" data-t="permiso">📅 Permiso</div>
+  <div class="tab" data-t="rol">🔁 Rolar</div>
+  <div class="tab" data-t="rol_user">👤 Rol</div>
+</div>
+
+<!-- HORARIO -->
+<section id="s-horario">
+  <div class="card">
+    <div class="opts" id="tipo">
+      <div class="opt" data-k="turno">📋 Turno</div>
+      <div class="opt on" data-k="medida">✏️ A la medida</div>
+      <div class="opt" data-k="libre">🕓 Libre</div>
+      <div class="opt" data-k="sin">🚫 Sin horario</div>
+    </div>
+  </div>
+
+  <div class="card" id="box-turno">
+    <label class="l">Turno con nombre</label>
+    <select id="selShift"></select>
+    <div class="hint">Los turnos se crean en el bot (🕒 Turnos).</div>
+  </div>
+
+  <div class="card" id="box-medida">
+    <div class="row"><label class="l">Entrada</label><input type="time" id="in" step="300" value="10:00"></div>
+    <div class="row"><label class="l">Salida</label><input type="time" id="out" step="300" value="19:00"></div>
+    <label class="l">Días que trabaja</label>
+    <div class="days" id="days"></div>
+    <div class="row" style="margin-top:14px"><label class="l">Tolerancia</label>
+      <div class="step"><button id="tolm">−</button><span id="tolv">10 min</span><button id="tolp">＋</button></div>
+    </div>
+    <div class="hint">La tolerancia son los minutos de gracia antes de contar retardo.</div>
+  </div>
+
+  <div class="card hide" id="box-msg"><div class="big" id="msg"></div></div>
+</section>
+
+<!-- PERMISO -->
+<section id="s-permiso" class="hide">
+  <div class="card">
+    <label class="l">Día del permiso</label>
+    <div class="row"><input type="date" id="permDay"></div>
+    <div class="hint">Ese día no se cuenta falta ni retardo.</div>
+  </div>
+</section>
+
+<!-- ROLAR -->
+<section id="s-rol" class="hide">
+  <div class="card">
+    <label class="l">Día a rolar</label>
+    <div class="row"><input type="date" id="rolDay"></div>
+    <label class="l">Turno que aplica ese día</label>
+    <select id="rolShift"></select>
+    <div class="hint">Solo para ese día. Si no hay turnos, créalos en el bot.</div>
+  </div>
+</section>
+
+<!-- ROL DE USUARIO -->
+<section id="s-rol_user" class="hide">
+  <div class="card">
+    <div class="opts" id="roles">
+      <div class="opt" data-r="trabajador">✅ Empleado</div>
+      <div class="opt" data-r="administrador">⭐ Administrador</div>
+      <div class="opt" data-r="contador">📋 Contador(a)</div>
+    </div>
+    <div class="hint">Cambia qué puede hacer la persona en el bot.</div>
+  </div>
+</section>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+try{ tg.setHeaderColor('secondary_bg_color'); }catch(e){}
+const q = new URLSearchParams(location.search);
+const uid = q.get('uid') || '';
+const name = q.get('name') || 'empleado';
+document.getElementById('who').textContent = name;
+document.getElementById('title').textContent = 'Horario de ' + name;
+
+// --- turnos recibidos: "id~nombre~HH:MM~HH:MM|..."
+function parseShifts(s){
+  if(!s) return [];
+  return s.split('|').map(p=>{const a=p.split('~');return {id:a[0],name:a[1],start:a[2],end:a[3]};});
+}
+const shifts = parseShifts(q.get('shifts'));
+function fillShiftSelect(sel, withLibre){
+  sel.innerHTML='';
+  shifts.forEach(s=>{const o=document.createElement('option');o.value=s.id;o.textContent=`${s.name} ${s.start}–${s.end}`;sel.appendChild(o);});
+  if(withLibre){const o=document.createElement('option');o.value='libre';o.textContent='🕓 Libre ese día';sel.appendChild(o);}
+  if(!sel.options.length){const o=document.createElement('option');o.value='';o.textContent='(no hay turnos)';sel.appendChild(o);}
+}
+fillShiftSelect(document.getElementById('selShift'), false);
+fillShiftSelect(document.getElementById('rolShift'), true);
+
+// --- días
+const DIAS=['L','M','X','J','V','S','D'];
+const daysBox=document.getElementById('days');
+let daysSel = new Set([1,2,3,4,5,6]);
+// precargar horario actual
+if(q.get('start')) document.getElementById('in').value=q.get('start');
+if(q.get('end')) document.getElementById('out').value=q.get('end');
+if(q.get('days')) daysSel=new Set(q.get('days').split(',').filter(x=>x).map(Number));
+DIAS.forEach((d,i)=>{const n=i+1;const el=document.createElement('div');el.className='day'+(daysSel.has(n)?' on':'');el.textContent=d;
+  el.onclick=()=>{daysSel.has(n)?daysSel.delete(n):daysSel.add(n);el.classList.toggle('on');};daysBox.appendChild(el);});
+
+// --- tolerancia
+let tol = parseInt(q.get('tol')||'10',10);
+const tolv=document.getElementById('tolv');
+function renderTol(){tolv.textContent=tol+' min';}
+renderTol();
+document.getElementById('tolm').onclick=()=>{tol=Math.max(0,tol-5);renderTol();};
+document.getElementById('tolp').onclick=()=>{tol=Math.min(120,tol+5);renderTol();};
+
+// --- tipo de horario
+let tipo='medida';
+const curMode=q.get('mode'); // turno|medida|libre|sin
+if(q.get('role_only')==='1'){ switchTab('rol_user'); }
+document.querySelectorAll('#tipo .opt').forEach(o=>{
+  o.onclick=()=>{document.querySelectorAll('#tipo .opt').forEach(x=>x.classList.remove('on'));o.classList.add('on');tipo=o.dataset.k;renderTipo();};
+});
+function renderTipo(){
+  document.getElementById('box-turno').classList.toggle('hide', tipo!=='turno');
+  document.getElementById('box-medida').classList.toggle('hide', tipo!=='medida');
+  const mb=document.getElementById('box-msg');
+  if(tipo==='libre'){mb.classList.remove('hide');document.getElementById('msg').textContent='🕓 Horario libre: cuenta horas, sin retardos.';}
+  else if(tipo==='sin'){mb.classList.remove('hide');document.getElementById('msg').textContent='🚫 Sin horario: no se cuentan retardos ni faltas.';}
+  else mb.classList.add('hide');
+  updateMain();
+}
+
+// --- rol de usuario
+let roleSel = q.get('role')||'';
+document.querySelectorAll('#roles .opt').forEach(o=>{
+  if(o.dataset.r===roleSel) o.classList.add('on');
+  o.onclick=()=>{document.querySelectorAll('#roles .opt').forEach(x=>x.classList.remove('on'));o.classList.add('on');roleSel=o.dataset.r;updateMain();};
+});
+
+// --- fechas por defecto hoy
+const today=q.get('today')|| new Date().toISOString().slice(0,10);
+document.getElementById('permDay').value=today;
+document.getElementById('rolDay').value=today;
+
+// --- tabs
+let tab='horario';
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>switchTab(t.dataset.t));
+function switchTab(name){
+  tab=name;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x.dataset.t===name));
+  ['horario','permiso','rol','rol_user'].forEach(s=>document.getElementById('s-'+s).classList.toggle('hide', s!==name));
+  updateMain();
+}
+
+// --- boton principal de Telegram
+const mb=tg.MainButton;
+function updateMain(){
+  let txt='Guardar';
+  if(tab==='horario') txt = tipo==='libre'?'Poner libre' : tipo==='sin'?'Quitar horario' : tipo==='turno'?'Asignar turno':'Guardar horario';
+  else if(tab==='permiso') txt='Dar permiso';
+  else if(tab==='rol') txt='Rolar día';
+  else if(tab==='rol_user') txt='Cambiar rol';
+  mb.setText(txt); mb.show();
+}
+mb.onClick(save);
+function save(){
+  let p={uid:uid};
+  if(tab==='horario'){
+    if(tipo==='libre') p.a='libre';
+    else if(tipo==='sin') p.a='sin';
+    else if(tipo==='turno'){p.a='turno';p.shift=document.getElementById('selShift').value;}
+    else {p.a='horario';p.start=document.getElementById('in').value;p.end=document.getElementById('out').value;
+          p.days=[...daysSel].sort((a,b)=>a-b);p.tol=tol;
+          if(!p.days.length){tg.showAlert('Elige al menos un día.');return;}
+          if(p.end<=p.start){tg.showAlert('La salida debe ser después de la entrada.');return;}}
+  } else if(tab==='permiso'){p.a='permiso';p.day=document.getElementById('permDay').value;}
+  else if(tab==='rol'){p.a='rol';p.day=document.getElementById('rolDay').value;p.shift=document.getElementById('rolShift').value;
+                       if(!p.shift){tg.showAlert('No hay turno para rolar.');return;}}
+  else if(tab==='rol_user'){if(!roleSel){tg.showAlert('Elige un rol.');return;}p.a='role';p.role=roleSel;}
+  tg.sendData(JSON.stringify(p));
+  tg.close();
+}
+renderTipo(); updateMain();
+</script>
+</body>
+</html>
