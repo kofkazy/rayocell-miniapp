@@ -24,10 +24,10 @@
   .card{background:var(--sec);border-radius:16px;padding:16px;margin-bottom:14px}
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
   label.l{color:var(--hint);font-size:14px}
-  input[type=time],input[type=date],select{
+  input[type=time],input[type=date],input[type=text],select{
     background:var(--bg);color:var(--tx);border:1px solid rgba(255,255,255,.15);border-radius:10px;
     padding:10px 12px;font:inherit;min-width:140px}
-  select{min-width:100%}
+  select,input[type=text]{min-width:100%;width:100%}
   .days{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .day{flex:1;min-width:38px;padding:12px 0;text-align:center;border-radius:10px;background:var(--bg);border:1px solid rgba(255,255,255,.12);font-weight:700}
   .day.on{background:var(--btn);color:var(--btntx);border-color:var(--btn)}
@@ -104,6 +104,19 @@
   </div>
 </section>
 
+<!-- TURNO (crear o editar un turno con nombre) -->
+<section id="s-turno" class="hide">
+  <div class="card">
+    <label class="l">Nombre del turno</label>
+    <input type="text" id="tname" placeholder="Matutino" maxlength="40" style="margin-top:6px">
+    <div class="row" style="margin-top:14px"><label class="l">Entrada</label><input type="time" id="tin" step="300" value="09:00"></div>
+    <div class="row"><label class="l">Salida</label><input type="time" id="tout" step="300" value="15:00"></div>
+    <label class="l">Días del turno</label>
+    <div class="days" id="tdays"></div>
+    <div class="hint">Este turno queda listo para asignárselo a cualquier empleado.</div>
+  </div>
+</section>
+
 <!-- ROL DE USUARIO -->
 <section id="s-rol_user" class="hide">
   <div class="card">
@@ -151,6 +164,25 @@ if(q.get('end')) document.getElementById('out').value=q.get('end');
 if(q.get('days')) daysSel=new Set(q.get('days').split(',').filter(x=>x).map(Number));
 DIAS.forEach((d,i)=>{const n=i+1;const el=document.createElement('div');el.className='day'+(daysSel.has(n)?' on':'');el.textContent=d;
   el.onclick=()=>{daysSel.has(n)?daysSel.delete(n):daysSel.add(n);el.classList.toggle('on');};daysBox.appendChild(el);});
+
+// --- pantalla TURNO (crear o editar un turno con nombre, sin escribir las horas)
+const screen = q.get('screen');
+let tdaysSel = new Set([1,2,3,4,5,6]);
+if(screen==='turno'){
+  const sid=q.get('sid');
+  document.querySelector('.tabs').classList.add('hide');
+  ['horario','permiso','rol','rol_user'].forEach(s=>document.getElementById('s-'+s).classList.add('hide'));
+  document.getElementById('s-turno').classList.remove('hide');
+  document.getElementById('title').textContent = sid ? 'Editar turno' : 'Nuevo turno';
+  document.getElementById('who').textContent = sid ? 'Cambia nombre, horas y días' : 'Crea un turno con nombre';
+  if(q.get('sname')) document.getElementById('tname').value=q.get('sname');
+  if(q.get('start')) document.getElementById('tin').value=q.get('start');
+  if(q.get('end')) document.getElementById('tout').value=q.get('end');
+  if(q.get('days')) tdaysSel=new Set(q.get('days').split(',').filter(x=>x).map(Number));
+}
+const tdaysBox=document.getElementById('tdays');
+DIAS.forEach((d,i)=>{const n=i+1;const el=document.createElement('div');el.className='day'+(tdaysSel.has(n)?' on':'');el.textContent=d;
+  el.onclick=()=>{tdaysSel.has(n)?tdaysSel.delete(n):tdaysSel.add(n);el.classList.toggle('on');};tdaysBox.appendChild(el);});
 
 // --- tolerancia
 let tol = parseInt(q.get('tol')||'10',10);
@@ -202,6 +234,7 @@ function switchTab(name){
 // --- boton principal de Telegram
 const mb=tg.MainButton;
 function updateMain(){
+  if(screen==='turno'){mb.setText(q.get('sid')?'Guardar turno':'Crear turno');mb.show();return;}
   let txt='Guardar';
   if(tab==='horario') txt = tipo==='libre'?'Poner libre' : tipo==='sin'?'Quitar horario' : tipo==='turno'?'Asignar turno':'Guardar horario';
   else if(tab==='permiso') txt='Dar permiso';
@@ -211,6 +244,18 @@ function updateMain(){
 }
 mb.onClick(save);
 function save(){
+  if(screen==='turno'){
+    const p={a:'turno_set'};
+    const sid=q.get('sid'); if(sid)p.sid=sid;
+    p.name=document.getElementById('tname').value.trim();
+    p.start=document.getElementById('tin').value;
+    p.end=document.getElementById('tout').value;
+    p.days=[...tdaysSel].sort((a,b)=>a-b);
+    if(!p.name){tg.showAlert('Ponle nombre al turno.');return;}
+    if(!p.days.length){tg.showAlert('Elige al menos un día.');return;}
+    if(p.end<=p.start){tg.showAlert('La salida debe ser después de la entrada.');return;}
+    tg.sendData(JSON.stringify(p));tg.close();return;
+  }
   let p={uid:uid};
   if(tab==='horario'){
     if(tipo==='libre') p.a='libre';
